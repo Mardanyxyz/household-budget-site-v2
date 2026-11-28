@@ -1,70 +1,74 @@
-// charts.js — hand-drawn SVG charts, no library, no network.
-// Donut per kategori dan batang pemasukan vs pengeluaran per bulan.
+// Grafik SVG gambar tangan — tanpa pustaka, tanpa jaringan.
+// Semua grafik digambar dari angka yang dihitung dari data.js.
 
-const PALETTE = [
-  '#2f7d5b', '#e07a2f', '#3f6fb5', '#c9a227', '#7d4fa6',
-  '#c0392b', '#1f9e8e', '#8d6e63', '#5d6d7e', '#b03a6b',
-];
-
-export function donut(segments, size = 220, centerMain = '', centerSub = '') {
-  // segments: [{label, value, color}]
-  const total = segments.reduce((s, x) => s + x.value, 0) || 1;
-  const cx = size / 2, cy = size / 2, r = size / 2 - 14, ir = r * 0.62;
-  let a0 = -Math.PI / 2;
-  const parts = segments.filter((s) => s.value > 0).map((s) => {
-    const frac = s.value / total;
-    const a1 = a0 + frac * Math.PI * 2;
-    const large = frac > 0.5 ? 1 : 0;
+export function donut(parts, size = 190) {
+  // parts: [{label, value, color}] — nilai 0 dilewati.
+  const total = parts.reduce((s, p) => s + p.value, 0);
+  const cx = size / 2, cy = size / 2, r = size / 2 - 14, ir = r - 26;
+  if (!total) return '<p><small>Belum ada pengeluaran bulan ini.</small></p>';
+  let a0 = -Math.PI / 2, arcs = '';
+  for (const p of parts) {
+    if (p.value <= 0) continue;
+    const a1 = a0 + (p.value / total) * Math.PI * 2;
+    const large = a1 - a0 > Math.PI ? 1 : 0;
     const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
     const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
     const xi1 = cx + ir * Math.cos(a1), yi1 = cy + ir * Math.sin(a1);
     const xi0 = cx + ir * Math.cos(a0), yi0 = cy + ir * Math.sin(a0);
-    const d = `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L ${xi1.toFixed(1)} ${yi1.toFixed(1)} A ${ir} ${ir} 0 ${large} 0 ${xi0.toFixed(1)} ${yi0.toFixed(1)} Z`;
+    arcs += `<path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} `
+      + `L ${xi1.toFixed(1)} ${yi1.toFixed(1)} A ${ir} ${ir} 0 ${large} 0 ${xi0.toFixed(1)} ${yi0.toFixed(1)} Z" `
+      + `fill="${p.color}"><title>${p.label}: ${p.value.toLocaleString('id-ID')}</title></path>`;
     a0 = a1;
-    return `<path d="${d}" fill="${s.color}"><title>${s.label}: ${Math.round(frac * 1000) / 10}%</title></path>`;
-  });
-  return `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="Diagram lingkaran pengeluaran per kategori">${parts.join('')}
-    <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="19" font-weight="800" fill="#1d2b23">${centerMain}</text>
-    <text x="${cx}" y="${cy + 18}" text-anchor="middle" font-size="11" fill="#5d6d7e">${centerSub}</text></svg>`;
-}
-
-export function palette(i) { return PALETTE[i % PALETTE.length]; }
-
-export function bars(months, width = 640, height = 260) {
-  // months: [{label, income, spent}] — grouped bars, income vs spent.
-  const max = Math.max(...months.map((m) => Math.max(m.income, m.spent))) * 1.08;
-  const padL = 74, padB = 30, padT = 14;
-  const plotW = width - padL - 16, plotH = height - padT - padB;
-  const gw = plotW / months.length, bw = Math.min(46, gw * 0.28);
-  const y = (v) => padT + plotH - (v / max) * plotH;
-  const fmt = (v) => 'Rp ' + (v / 1000000).toFixed(1).replace('.', ',') + ' jt';
-  let g = '';
-  for (let i = 0; i <= 4; i++) {
-    const v = (max / 1.08 / 4) * i;
-    const yy = y(v);
-    g += `<line x1="${padL}" y1="${yy}" x2="${width - 16}" y2="${yy}" stroke="#e3e8e4" stroke-width="1"/>
-      <text x="${padL - 8}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#5d6d7e">${fmt(v)}</text>`;
   }
-  months.forEach((m, i) => {
-    const x0 = padL + i * gw + gw / 2;
-    g += `<rect x="${(x0 - bw - 4).toFixed(1)}" y="${y(m.income).toFixed(1)}" width="${bw}" height="${(padT + plotH - y(m.income)).toFixed(1)}" rx="4" fill="#2f7d5b"><title>${m.label} pemasukan ${fmt(m.income)}</title></rect>
-      <rect x="${(x0 + 4).toFixed(1)}" y="${y(m.spent).toFixed(1)}" width="${bw}" height="${(padT + plotH - y(m.spent)).toFixed(1)}" rx="4" fill="#e07a2f"><title>${m.label} pengeluaran ${fmt(m.spent)}</title></rect>
-      <text x="${x0}" y="${height - 8}" text-anchor="middle" font-size="12" font-weight="700" fill="#1d2b23">${m.label}</text>`;
-  });
-  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Batang pemasukan vs pengeluaran tiga bulan terakhir">${g}</svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" `
+    + `aria-label="Donat pembagian belanja">${arcs}`
+    + `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" fill="#7a6f63">Total belanja</text>`
+    + `<text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="15" font-weight="700" fill="#2b2620">`
+    + `Rp ${(total / 1e6).toFixed(1)} jt</text></svg>`;
 }
 
-export function hbars(rows, width = 640) {
-  // rows: [{label, value, max}] — horizontal bars for category ranking.
-  const rowH = 34, height = rows.length * rowH + 8;
-  const max = Math.max(...rows.map((r) => r.max || r.value), 1);
-  let g = '';
+export function bars(rows, height = 170) {
+  // rows: [{label, a, b}] — dua batang per label (a = pemasukan, b = belanja).
+  const max = Math.max(...rows.map((r) => Math.max(r.a, r.b)), 1);
+  const w = 560, padL = 8, padB = 22, gap = 14;
+  const bw = Math.min(34, (w - padL * 2 - gap * (rows.length - 1)) / rows.length / 2 - 4);
+  const step = (w - padL * 2) / rows.length;
+  let out = `<svg width="100%" viewBox="0 0 ${w} ${height}" role="img" aria-label="Batang pemasukan vs belanja">`;
   rows.forEach((r, i) => {
-    const y = 8 + i * rowH;
-    const w = Math.max(4, ((r.value / max) * (width - 260)).toFixed(1));
-    g += `<text x="0" y="${y + 15}" font-size="12" font-weight="600" fill="#1d2b23">${r.label}</text>
-      <rect x="150" y="${y}" width="${w}" height="20" rx="5" fill="${r.color}"/>
-      <text x="${156 + Number(w)}" y="${y + 15}" font-size="12" fill="#33413a">${r.text}</text>`;
+    const x = padL + i * step;
+    const ha = (r.a / max) * (height - padB - 8), hb = (r.b / max) * (height - padB - 8);
+    out += `<rect x="${(x + 2).toFixed(1)}" y="${(height - padB - ha).toFixed(1)}" width="${bw}" height="${ha.toFixed(1)}" rx="3" fill="#2f7d5b"><title>${r.label} pemasukan Rp ${r.a.toLocaleString('id-ID')}</title></rect>`;
+    out += `<rect x="${(x + 4 + bw).toFixed(1)}" y="${(height - padB - hb).toFixed(1)}" width="${bw}" height="${hb.toFixed(1)}" rx="3" fill="#e07856"><title>${r.label} belanja Rp ${r.b.toLocaleString('id-ID')}</title></rect>`;
+    out += `<text x="${(x + step / 2).toFixed(1)}" y="${height - 6}" text-anchor="middle" font-size="12" fill="#7a6f63">${r.label}</text>`;
   });
-  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Pengeluaran per kategori">${g}</svg>`;
+  return out + '</svg>';
+}
+
+export function lineChart(points, height = 150) {
+  // points: [{label, value}] — garis tren (dipakai untuk rasio tabungan).
+  const w = 560, padL = 34, padR = 10, padT = 14, padB = 22;
+  const vals = points.map((p) => p.value);
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const span = hi - lo || 1;
+  const X = (i) => padL + (i * (w - padL - padR)) / (points.length - 1);
+  const Y = (v) => padT + (1 - (v - lo) / span) * (height - padT - padB);
+  let d = '';
+  points.forEach((p, i) => { d += (i ? ' L ' : 'M ') + X(i).toFixed(1) + ' ' + Y(p.value).toFixed(1); });
+  let out = `<svg width="100%" viewBox="0 0 ${w} ${height}" role="img" aria-label="Garis tren">`;
+  out += `<line x1="${padL}" y1="${Y(hi)}" x2="${w - padR}" y2="${Y(hi)}" stroke="#eee2cc"/>`;
+  out += `<text x="4" y="${Y(hi) + 4}" font-size="11" fill="#7a6f63">${hi.toFixed(0)}%</text>`;
+  out += `<text x="4" y="${Y(lo) + 4}" font-size="11" fill="#7a6f63">${lo.toFixed(0)}%</text>`;
+  out += `<path d="${d}" fill="none" stroke="#2f7d5b" stroke-width="3" stroke-linejoin="round"/>`;
+  points.forEach((p, i) => {
+    out += `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.value).toFixed(1)}" r="4.5" fill="#fff" stroke="#2f7d5b" stroke-width="2.5"><title>${p.label}: ${p.value.toFixed(1)}%</title></circle>`;
+    out += `<text x="${X(i).toFixed(1)}" y="${height - 6}" text-anchor="middle" font-size="11" fill="#7a6f63">${p.label}</text>`;
+  });
+  return out + '</svg>';
+}
+
+export function hbar(label, pct, color) {
+  const p = Math.max(0, Math.min(100, pct));
+  return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px">`
+    + `<span>${label}</span><b>${p.toFixed(0)}%</b></div>`
+    + `<div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${color}"></div></div></div>`;
 }
